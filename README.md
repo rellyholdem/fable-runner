@@ -1,107 +1,125 @@
-# 🜂 fable-runner
+<h1 align="center">🜂 fable-runner</h1>
 
-> A Claude Code skill for running **Fable 5** — the heavy model — as a background
-> subagent, **and actually trusting the result.**
+<p align="center">
+  <strong>A Claude Code skill and verifier for running Fable 5 as a background subagent without blindly trusting the harness.</strong>
+</p>
 
-Fable 5 is the strongest model in the lineup for hard, multi-step work: deep
-analysis, long audits, gnarly multi-hop reasoning. But the moment you hand a task
-to a *background* Fable subagent, three things bite you — and the harness warns
-you about none of them:
+<p align="center">
+  <a href="https://github.com/rellyholdem/fable-runner/blob/main/LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/rellyholdem/fable-runner?style=for-the-badge"></a>
+  <a href="https://github.com/rellyholdem/fable-runner/tree/main/skills/fable-runner"><img alt="Claude Code skill" src="https://img.shields.io/badge/Claude%20Code-skill-111827?style=for-the-badge"></a>
+  <a href="https://github.com/rellyholdem/fable-runner/blob/main/.claude-plugin/plugin.json"><img alt="Claude Code plugin" src="https://img.shields.io/badge/plugin-ready-6d28d9?style=for-the-badge"></a>
+  <a href="https://github.com/rellyholdem/fable-runner/blob/main/skills/fable-runner/scripts/fable-check.sh"><img alt="model verifier" src="https://img.shields.io/badge/verifier-fable--check.sh-0f766e?style=for-the-badge"></a>
+</p>
 
-- **It silently turns into Opus.** A blunt keyword classifier scans everything the
-  subagent sees and, on a single trigger word, latches the run onto a fallback
-  model. You asked for Fable; you quietly got Opus — for the whole run.
-- **It looks hung when it isn't.** Fable is *slow* — 5 to 15 minutes on a real
-  task — and often writes nothing until the end. Kill it early and you throw away
-  good work (and spawn confusing duplicates).
-- **It flips mid-run.** "Fable at turn 1" does not mean "Fable at turn 30." The
-  latch can trip halfway through.
-
-`fable-runner` is the distilled, **empirically-proven** playbook for beating all
-three — plus a tiny verifier that reads a subagent's transcript and tells you
-which model *actually* did the work.
+`fable-runner` is a small, battle-tested playbook for delegating hard work to
+Fable 5 (`claude-fable-5`) from Claude Code: keep the prompt clean, launch the
+subagent in a way that finishes, and verify from the transcript which model
+actually did the work.
 
 ## Why this exists
 
-Most "use a stronger model" advice stops at *"set `model: fable`."* In practice
-that is where the trouble **starts**. This skill is the part nobody writes down:
-how to keep Fable *being* Fable, how to tell when it didn't, and how to structure
-work so a slow, occasionally-flaky heavy model still finishes the job. Every rule
-here was learned by running Fable in anger and measuring what came back — not from
-documentation.
+"Use the stronger model" is not enough. In real Claude Code background subagents,
+`model: fable` can quietly behave like something else, and the UI will not warn
+you. The failure modes are practical:
 
-## The 60-second version
+> [!IMPORTANT]
+> Disabling automatic model switching in Claude Code `/config` only protects the
+> interactive CLI path. A background Fable subagent has no human to ask, so the
+> same fallback can still happen silently.
 
-1. **Neutralize the words.** The filter is keyword-based, not semantic — and it
-   reads *everything* the subagent sees (your prompt, the brief, files it opens,
-   even the working path and injected context). Strip trigger lexicon; use plain
-   engineering language.
-2. **Brief in a file, sterile launch prompt.** Keep the spawn prompt short and
-   clean; put the substance in a `BRIEF.md` inside a dedicated folder.
-3. **Verify the model — at the start *and* the end.** `fable-check.sh <transcript>`
-   → `OK_FABLE` / `WRONG_MODEL`. Re-check at the end; the latch flips.
-4. **Give it time.** Slow ≠ hung. Judge liveness by transcript growth, not silence.
-5. **Decompose big jobs.** Fable nails many small turns and stalls on one giant
-   turn. Split work into bounded shards that write incrementally.
-6. **Don't over-parallelize.** Concurrency raises the silent-fallback rate.
-7. **Verify its output yourself.** Brilliant — but confident even when wrong.
-   Every finding is a lead until you check it against ground truth.
+| Failure mode | What happens | What this repo gives you |
+|---|---|---|
+| Silent fallback | A keyword classifier can route the run to Opus and latch there. | A neutral launch recipe plus a transcript verifier. |
+| False hang | Fable can be silent for 5-15 minutes while still working. | Liveness checks based on transcript growth and journaling. |
+| Mid-run flip | A run can begin on Fable and later continue on Opus. | Start and end checks, with guidance for relaunching cleanly. |
+| Giant-task stall | One huge reasoning turn can freeze progress. | Decomposition templates that make Fable write incrementally. |
 
-Full playbook: **[`skills/fable-runner/SKILL.md`](skills/fable-runner/SKILL.md)**.
+The result is not a wrapper binary or a model proxy. It is the missing operating
+procedure for using a slow, powerful background model and knowing whether you got
+the model you asked for.
 
-## What's inside
+## Quick start
 
-```
-fable-runner/
-├── .claude-plugin/
-│   ├── plugin.json          # makes this repo a Claude Code plugin
-│   └── marketplace.json     # makes this repo a one-plugin marketplace
-└── skills/fable-runner/
-    ├── SKILL.md             # the playbook (the full recipe)
-    ├── scripts/
-    │   └── fable-check.sh   # verify a subagent's REAL model from its transcript
-    └── references/
-        ├── mechanism.md     # why fable→Opus happens; config knobs; the A/B proof
-        └── templates.md     # copy-paste brief / launch prompt / decomposition
-```
+Install it as a Claude Code marketplace plugin:
 
-## Install
-
-### Method A — manual (always works, zero plugin machinery)
-```bash
-cp -r skills/fable-runner ~/.claude/skills/
-```
-The skill is now available; it auto-triggers whenever you spawn a `model: fable`
-subagent, or invoke it with `/fable-runner`.
-
-### Method B — as a marketplace plugin
 ```text
-/plugin marketplace add <path-or-git-url-of-this-repo>
+/plugin marketplace add https://github.com/rellyholdem/fable-runner.git
 /plugin install fable-runner@rellyholdem-skills
 ```
-A local path works with no hosting at all; a git URL works for any clone.
 
-## The verifier
+Or install the skill manually:
+
+```bash
+git clone https://github.com/rellyholdem/fable-runner.git
+cp -r fable-runner/skills/fable-runner ~/.claude/skills/
+```
+
+Use it whenever you spawn a background subagent with `model: "fable"` or when a
+heavy task needs the Fable model specifically.
+
+## The 60-second protocol
+
+1. **Neutralize the words.** The filter is keyword-based, not semantic, and it
+   reads everything the subagent sees: prompt, brief, files, paths, injected
+   context. Strip trigger lexicon and use plain engineering language.
+2. **Launch from a clean brief.** Put the real task in a `BRIEF.md` inside a
+   dedicated temporary folder. Keep the actual spawn prompt short and sterile.
+3. **Journal from the start.** Require the subagent to append progress after
+   every step, so slow work is observable and recoverable.
+4. **Verify the model twice.** Run `fable-check.sh` near the start and again at
+   the end. A few Opus aux records are normal; zero Fable records is not.
+5. **Split large work.** Fable completes bounded shards better than one enormous
+   all-in-one audit. Make it write one item at a time.
+6. **Verify the output yourself.** Treat Fable findings as leads until checked
+   against code, tests, diffs, logs, or other ground truth.
+
+Full playbook: [`skills/fable-runner/SKILL.md`](skills/fable-runner/SKILL.md)
+
+## Verifier
 
 ```bash
 skills/fable-runner/scripts/fable-check.sh <agent-output.jsonl> [journal.md]
-# → model counts + VERDICT=OK_FABLE | WRONG_MODEL | NO_MODEL_YET
 ```
 
-It greps **only** the `model` field out of the subagent transcript (never dumps
-the whole thing into your context) and applies the right test: failure is the
-*absence* of Fable, not the presence of a few Opus aux records.
+Typical verdicts:
 
-## How it was made
+```text
+VERDICT=OK_FABLE       # Fable model records are present
+VERDICT=WRONG_MODEL    # no Fable records; relaunch with cleaner context
+VERDICT=NO_MODEL_YET   # transcript exists, but no model field has appeared yet
+```
 
-Distilled from real, heavy use of Fable as a subagent. The keyword-fallback was
-pinned down with a controlled **A/B**: two identical, benign tasks (write five
-haiku about nature) — the clean prompt stayed Fable; the same task under a persona
-that merely *named* sensitive topics flipped to Opus. The fallback mechanism was
-then confirmed against the Claude Code CLI bundle. The slowness, the mid-run
-latch, and the decomposition pattern were all learned the hard way, by watching
-real runs and measuring which model answered.
+The verifier only greps the transcript's `model` fields. It does not dump the
+subagent transcript into your main context.
+
+## What's inside
+
+```text
+fable-runner/
+├── .claude-plugin/
+│   ├── plugin.json          # Claude Code plugin manifest
+│   └── marketplace.json     # one-plugin marketplace manifest
+└── skills/fable-runner/
+    ├── SKILL.md             # the full operating procedure
+    ├── scripts/
+    │   └── fable-check.sh   # transcript model verifier
+    └── references/
+        ├── mechanism.md     # fallback mechanism, config knobs, A/B proof
+        └── templates.md     # launch prompts, briefs, decomposition templates
+```
+
+## Evidence
+
+This was distilled from real Fable subagent runs, not documentation guesses. The
+keyword fallback was isolated with a controlled A/B: two identical harmless tasks
+produced different models when only trigger wording changed. The fallback
+mechanism was then checked against the Claude Code CLI bundle, and the slowness,
+mid-run latch, and decomposition pattern were validated by watching actual
+background runs.
+
+See [`references/mechanism.md`](skills/fable-runner/references/mechanism.md) for
+the detailed notes.
 
 ## License
 
-[MIT](LICENSE) — use freely.
+[MIT](LICENSE). Unofficial community tooling; not affiliated with Anthropic.
