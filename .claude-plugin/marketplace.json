@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "rellyholdem-skills",
+  "description": "rellyholdem's Claude Code skills — battle-tested workflow tooling.",
+  "owner": {
+    "name": "rellyholdem"
+  },
+  "plugins": [
+    {
+      "name": "fable-runner",
+      "description": "Vetted playbook + verifier for running the Fable 5 heavy model as a background subagent (silent-fallback trap, model verification, slowness/latch, decomposition, output verification).",
+      "source": ".",
+      "category": "productivity",
+      "keywords": [
+        "fable",
+        "subagent",
+        "orchestration",
+        "verification"
+      ]
+    }
+  ]
+}
