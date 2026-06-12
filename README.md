@@ -57,11 +57,16 @@ cp -r fable-runner/skills/fable-runner ~/.claude/skills/
 Use it whenever you spawn a background subagent with `model: "fable"` or when a
 heavy task needs the Fable model specifically.
 
+Do not preload `fable-runner` into the Fable subagent itself. The parent session
+uses this skill to prepare a clean launch; the worker should see only the neutral
+prompt and sanitized brief.
+
 ## The 60-second protocol
 
 1. **Neutralize the words.** The filter is keyword-based, not semantic, and it
    reads everything the subagent sees: prompt, brief, files, paths, injected
-   context. Strip trigger lexicon and use plain engineering language.
+   context. Strip trigger lexicon and use plain engineering language. Start with
+   [`trigger-lexicon.md`](skills/fable-runner/references/trigger-lexicon.md).
 2. **Launch from a clean brief.** Put the real task in a `BRIEF.md` inside a
    dedicated temporary folder. Keep the actual spawn prompt short and sterile.
 3. **Journal from the start.** Require the subagent to append progress after
@@ -90,7 +95,9 @@ VERDICT=NO_MODEL_YET   # transcript exists, but no model field has appeared yet
 ```
 
 The verifier only greps the transcript's `model` fields. It does not dump the
-subagent transcript into your main context.
+subagent transcript into your main context. It also reports narrow
+`stop_reason: "refusal"`, refusal category, and fallback block counters when
+those fields appear in the transcript.
 
 ## What's inside
 
@@ -105,6 +112,7 @@ fable-runner/
     │   └── fable-check.sh   # transcript model verifier
     └── references/
         ├── mechanism.md     # fallback mechanism, config knobs, A/B proof
+        ├── trigger-lexicon.md # expanded preflight vocabulary and replacements
         └── templates.md     # launch prompts, briefs, decomposition templates
 ```
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "rellyholdem-skills",
-  "description": "rellyholdem's Claude Code skills — battle-tested workflow tooling.",
+  "description": "Claude Code skills and battle-tested workflow tooling.",
   "owner": {
     "name": "rellyholdem"
   },
